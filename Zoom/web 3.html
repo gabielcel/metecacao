@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mercado Cacao — Admin & Cliente</title>
+  <style>
+    :root{
+      --card-bg:rgba(14,22,36,0.85);
+      --accent1:#ffb86b;--accent2:#7ee787;--accent3:#6bbaff;--muted:#cbd5e1;
+      font-family:'Poppins',sans-serif;
+    }
+    body{
+      margin: 0px;;
+      background:url('llamativo.gits.webp') no-repeat center center fixed;
+      background-size:cover;
+      color:#fbf5f5;
+      backdrop-filter:blur(5px);
+      min-height:100vh;
+    }
+    header{display:flex;justify-content:space-between;align-items:center;padding:20px;background:rgba(0,0,0,0.5)}
+    .logo{font-size:22px;font-weight:700;color:var(--accent1)}
+    .container{max-width:1100px;margin:20px auto;padding:20px}
+    .grid{display:grid;grid-template-columns:320px 1fr;gap:20px}
+    .card{background:var(--card-bg);border-radius:14px;padding:16px;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+    .btn{background:linear-gradient(90deg,var(--accent1),var(--accent3));color:#0e1624;font-weight:700;border:none;border-radius:10px;padding:10px 14px;cursor:pointer;transition:all .2s}
+    .btn:hover{transform:scale(1.05)}
+    .btn.secondary{background:none;color:var(--accent2);border:1px solid var(--accent2)}
+    input,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.1);color:#fff;margin-bottom:8px}
+    .price-item{background:rgba(255,255,255,0.1);padding:12px;border-radius:12px;margin-bottom:10px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+    .products{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+    .product{background:rgba(0,0,0,0.4);border-radius:12px;padding:12px;text-align:center;position:relative}
+    .product img{width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:6px}
+    .toggle{display:flex;align-items:center;gap:8px}
+    footer{max-width:1100px;margin:20px auto;padding:10px;color:var(--muted);text-align:center}
+    .edit-btn,.delete-btn{position:absolute;top:8px;width:28px;height:28px;border:none;border-radius:50%;cursor:pointer;font-weight:bold;color:#fff}
+    .edit-btn{right:38px;background:var(--accent3)}
+    .delete-btn{right:5px;background:#f87171}
+    @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">🌱 Mercado Cacao</div>
+  <div class="toggle">
+    <label>Modo administrador</label>
+    <input id="adminToggle" type="checkbox" />
+  </div>
+</header>
+<main class="container">
+  <div class="grid">
+    <aside class="card" id="adminPanel" style="display:none">
+      <h2>Panel de Administrador</h2>
+      <input type="password" id="adminPass" placeholder="Contraseña" />
+      <button class="btn" id="loginBtn">Acceder</button>
+      <div id="adminContent" style="display:none">
+        <h3>Actualizar Precios</h3>
+        <div class="price-item">
+          <strong>Cacao en baba</strong>
+          <input id="price_baba" type="number" placeholder="0.00" />
+        </div>
+        <div class="price-item">
+          <strong>Cacao seco</strong>
+          <input id="price_seco" type="number" placeholder="0.00" />
+        </div>
+        <div class="price-item">
+          <strong>Cacao monilla</strong>
+          <input id="price_monilla" type="number" placeholder="0.00" />
+        </div>
+        <button class="btn" id="savePrices">Guardar precios</button>
+
+        <hr style="margin:20px 0;border-color:rgba(255,255,255,0.1)">
+        <h3>Agregar Producto</h3>
+        <input id="prod_name" type="text" placeholder="Nombre del producto" />
+        <input id="prod_price" type="number" placeholder="Precio" />
+        <textarea id="prod_desc" placeholder="Descripción"></textarea>
+        <label>Imagen del producto</label>
+        <input id="prod_img_file" type="file" accept="image/*" />
+        <button class="btn" id="addProduct">Agregar producto</button>
+        <button class="btn secondary" id="exportCSV">Exportar reservas a CSV</button>
+      </div>
+    </aside>
+
+    <section>
+      <div class="card">
+        <h2>Precio de hoy</h2>
+        <div id="prices">
+          <div class="price-item">Cacao en baba: <span id="show_baba">0.00</span></div>
+          <div class="price-item">Cacao seco: <span id="show_seco">0.00</span></div>
+          <div class="price-item">Cacao monilla: <span id="show_monilla">0.00</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Tienda</h2>
+        <div class="products" id="productsGrid"></div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>
+  
+</footer>
+<script>
+const KEY='mercado_cacao_v4';
+let state=JSON.parse(localStorage.getItem(KEY))||{prices:{baba:0,seco:0,monilla:0},products:[],reservations:[]};
+const saveState=()=>localStorage.setItem(KEY,JSON.stringify(state));
+const render=()=>{
+  document.getElementById('show_baba').textContent=state.prices.baba.toFixed(2);
+  document.getElementById('show_seco').textContent=state.prices.seco.toFixed(2);
+  document.getElementById('show_monilla').textContent=state.prices.monilla.toFixed(2);
+  const grid=document.getElementById('productsGrid');grid.innerHTML='';
+  state.products.forEach(p=>{
+    const div=document.createElement('div');div.className='product';
+    div.innerHTML=`<img src='${p.img||''}'><div><strong>${p.name}</strong></div><div>$${p.price.toFixed(2)}</div><p>${p.desc||''}</p><button class='btn' onclick='reserve(${p.id})'>Reservar</button>`;
+    if(adminActive){
+      const edit=document.createElement('button');edit.className='edit-btn';edit.textContent='✎';edit.onclick=()=>editProduct(p.id);
+      const del=document.createElement('button');del.className='delete-btn';del.textContent='✕';del.onclick=()=>deleteProduct(p.id);
+      div.appendChild(edit);div.appendChild(del);
+    }
+    grid.appendChild(div);
+  });
+};
+
+let adminActive=false;
+const togglePanel=document.getElementById('adminToggle');
+togglePanel.addEventListener('change',e=>{
+  document.getElementById('adminPanel').style.display=e.target.checked?'block':'none';
+});
+
+document.getElementById('loginBtn').onclick=()=>{
+  const pass=document.getElementById('adminPass').value.trim();
+  if(pass==='ADMIN'){
+    adminActive=true;
+    document.getElementById('adminContent').style.display='block';
+    render();
+  }else alert('Contraseña incorrecta');
+};
+
+document.getElementById('savePrices').onclick=()=>{
+  state.prices.baba=parseFloat(document.getElementById('price_baba').value)||0;
+  state.prices.seco=parseFloat(document.getElementById('price_seco').value)||0;
+  state.prices.monilla=parseFloat(document.getElementById('price_monilla').value)||0;
+  saveState();render();
+};
+
+document.getElementById('addProduct').onclick=()=>{
+  const name=document.getElementById('prod_name').value.trim();
+  const price=parseFloat(document.getElementById('prod_price').value)||0;
+  const desc=document.getElementById('prod_desc').value.trim();
+  const file=document.getElementById('prod_img_file').files[0];
+  if(!name){alert('Ingrese un nombre');return;}
+  if(file){
+    const reader=new FileReader();
+    reader.onload=e=>{
+      state.products.push({id:Date.now(),name,price,desc,img:e.target.result});
+      saveState();render();
+    };
+    reader.readAsDataURL(file);
+  }else{
+    state.products.push({id:Date.now(),name,price,desc,img:''});
+    saveState();render();
+  }
+};
+
+function reserve(id){
+  const client=prompt('Tu nombre para la reserva:');
+  if(!client)return;
+  state.reservations.push({id,client,date:new Date().toISOString()});
+  saveState();alert('Reserva registrada');
+}
+
+function editProduct(id){
+  const p=state.products.find(x=>x.id==id);
+  const name=prompt('Nuevo nombre:',p.name)||p.name;
+  const price=parseFloat(prompt('Nuevo precio:',p.price))||p.price;
+  const desc=prompt('Nueva descripción:',p.desc)||p.desc;
+  p.name=name;p.price=price;p.desc=desc;
+  saveState();render();
+}
+function deleteProduct(id){
+  if(confirm('¿Eliminar este producto?')){
+    state.products=state.products.filter(p=>p.id!=id);
+    saveState();render();
+  }
+}
+
+document.getElementById('exportCSV').onclick=()=>{
+  if(state.reservations.length===0){alert('No hay reservas');return;}
+  let csv='Producto,Cliente,Fecha\n';
+  state.reservations.forEach(r=>{const prod=state.products.find(p=>p.id==r.id);csv+=`${prod?prod.name:'Producto'},${r.client},${r.date}\n`;});
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reservas.csv';a.click();
+};
+
+render();
+</script>
+</body>
+</html>
